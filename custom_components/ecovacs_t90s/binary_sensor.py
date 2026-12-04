@@ -2,7 +2,8 @@
 
 Derived from the Home Assistant core ``ecovacs`` integration (Apache-2.0),
 see NOTICE. Changes: removed the legacy (XMPP) entities, added the cloud
-connection sensor.
+connection sensor and the problem sensors (errors of robot and station, see
+problems.py).
 """
 
 from collections.abc import Callable
@@ -28,7 +29,8 @@ from .entity import (
     EcovacsDescriptionEntity,
     EcovacsEntity,
 )
-from .extras import DeviceExtras
+from .extras import VALUE_PROBLEMS, DeviceExtras
+from .problems import DIRTY_WATER_TANK_FULL_CODES, describe
 from .util import get_supported_entities
 
 
@@ -67,6 +69,15 @@ async def async_setup_entry(
         EcovacsCloudConnectedBinarySensor(device, controller.get_extras(device))
         for device in controller.devices
     )
+    problem_sensors: list[EcovacsEntity] = []
+    for device in controller.devices:
+        extras = controller.get_extras(device)
+        problem_sensors.append(EcovacsProblemBinarySensor(device, extras))
+        if device.capabilities.station:
+            problem_sensors.append(
+                EcovacsDirtyWaterTankFullBinarySensor(device, extras)
+            )
+    async_add_entities(problem_sensors)
 
 
 class EcovacsBinarySensor[EventT: Event](
@@ -137,3 +148,63 @@ class EcovacsCloudConnectedBinarySensor(
             else None,
             "last_mqtt_message": last_mqtt.isoformat() if last_mqtt else None,
         }
+
+
+class EcovacsProblemsEntity(EcovacsEntity[DeviceExtras], BinarySensorEntity):
+    """Binary sensor that follows the error lists of the robot and its station."""
+
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+
+    @override
+    async def async_added_to_hass(self) -> None:
+        """Follow the error lists."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            self._capability.async_subscribe(VALUE_PROBLEMS, self._handle)
+        )
+
+    @callback
+    def _handle(self) -> None:
+        self.async_write_ha_state()
+
+
+class EcovacsProblemBinarySensor(EcovacsProblemsEntity):
+    """On while the robot or its station reports an error."""
+
+    _unrecorded_attributes = frozenset({"descriptions"})
+    entity_description = BinarySensorEntityDescription(
+        key="problem",
+        translation_key="problem",
+    )
+
+    @property
+    @override
+    def is_on(self) -> bool | None:
+        """Return True if a problem is reported."""
+        problems = self._capability.problems
+        return bool(problems.active) if problems.known else None
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the codes and their descriptions."""
+        codes = self._capability.problems.active
+        return {
+            "codes": list(codes),
+            "descriptions": [describe(code) for code in codes],
+        }
+
+
+class EcovacsDirtyWaterTankFullBinarySensor(EcovacsProblemsEntity):
+    """On while the robot or its station reports a full dirty water tank."""
+
+    entity_description = BinarySensorEntityDescription(
+        key="dirty_water_tank_full",
+        translation_key="dirty_water_tank_full",
+    )
+
+    @property
+    @override
+    def is_on(self) -> bool | None:
+        """Return True if the dirty water tank is full."""
+        return self._capability.problems.has_any(DIRTY_WATER_TANK_FULL_CODES)

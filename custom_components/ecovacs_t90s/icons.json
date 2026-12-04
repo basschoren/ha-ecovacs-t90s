@@ -7,6 +7,12 @@
           "on": "mdi:cloud-check-outline"
         }
       },
+      "dirty_water_tank_full": {
+        "default": "mdi:water-check",
+        "state": {
+          "on": "mdi:water-alert"
+        }
+      },
       "water_mop_attached": {
         "default": "mdi:water-off",
         "state": {
@@ -123,6 +129,9 @@
     "event": {
       "last_job": {
         "default": "mdi:history"
+      },
+      "problem_reported": {
+        "default": "mdi:alert-circle-outline"
       }
     },
     "image": {

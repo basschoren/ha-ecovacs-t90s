@@ -57,6 +57,20 @@
       "cloud_connected": {
         "name": "Cloud connection"
       },
+      "dirty_water_tank_full": {
+        "name": "Dirty water tank full"
+      },
+      "problem": {
+        "name": "Problem",
+        "state_attributes": {
+          "codes": {
+            "name": "Codes"
+          },
+          "descriptions": {
+            "name": "Descriptions"
+          }
+        }
+      },
       "water_mop_attached": {
         "name": "Mop attached"
       }
@@ -176,6 +190,23 @@
               "finished": "Finished",
               "finished_with_warnings": "Finished with warnings",
               "manually_stopped": "Manually stopped"
+            }
+          }
+        }
+      },
+      "problem_reported": {
+        "name": "Problem reported",
+        "state_attributes": {
+          "codes": {
+            "name": "Codes"
+          },
+          "descriptions": {
+            "name": "Descriptions"
+          },
+          "event_type": {
+            "state": {
+              "dirty_water_tank_full": "Dirty water tank full",
+              "other_problem": "Other problem"
             }
           }
         }

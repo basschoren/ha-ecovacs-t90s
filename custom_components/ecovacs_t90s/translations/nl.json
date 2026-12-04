@@ -57,6 +57,20 @@
       "cloud_connected": {
         "name": "Cloudverbinding"
       },
+      "dirty_water_tank_full": {
+        "name": "Vuilwatertank vol"
+      },
+      "problem": {
+        "name": "Probleem",
+        "state_attributes": {
+          "codes": {
+            "name": "Codes"
+          },
+          "descriptions": {
+            "name": "Omschrijvingen"
+          }
+        }
+      },
       "water_mop_attached": {
         "name": "Mop bevestigd"
       }
@@ -176,6 +190,23 @@
               "finished": "Voltooid",
               "finished_with_warnings": "Voltooid met waarschuwingen",
               "manually_stopped": "Handmatig gestopt"
+            }
+          }
+        }
+      },
+      "problem_reported": {
+        "name": "Probleem gemeld",
+        "state_attributes": {
+          "codes": {
+            "name": "Codes"
+          },
+          "descriptions": {
+            "name": "Omschrijvingen"
+          },
+          "event_type": {
+            "state": {
+              "dirty_water_tank_full": "Vuilwatertank vol",
+              "other_problem": "Ander probleem"
             }
           }
         }

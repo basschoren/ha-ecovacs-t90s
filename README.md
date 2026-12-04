@@ -156,6 +156,35 @@ outline is sent again, and when the robot pushes `onFurnitureInfo_V2`. The map
 image lists it in the `furniture` attribute (also in the diagnostics). Turn
 the drawing off with **Configure > Show furniture on the map**.
 
+## Robot and station problems
+
+The Ecovacs app warns when, for example, the dirty water tank is full. The
+built-in integration does not show this: `deebot-client` passes on only the
+last code of the robot's error list (in the disabled **Error** sensor), and it
+ignores the error list of the station (`content.error` of
+`onStationState`/`getStationState`). This integration keeps both lists and
+adds:
+
+- **Problem** (binary sensor, problem): on while the robot or the station
+  reports an error. The attributes `codes` and `descriptions` list them (the
+  descriptions of `deebot-client`). Station code 314 ("water supply module not
+  installed") is left out: a T90S lists it in every `getStationState`
+  answer read so far, also while cleaning normally (fw 1.50.62 and 1.75.1).
+- **Dirty water tank full** (binary sensor, robots with a station): on while
+  code 302, 305 or 318 is reported. **Not verified yet:** which of these codes
+  the T90S sends is unknown. If the app reports a full tank and this sensor
+  stays off, the **Problem reported** event and the `problems` history in the
+  diagnostics show the code that was sent.
+- **Problem reported** (event): fired when a new code is reported, with event
+  type `dirty_water_tank_full` or `other_problem` and the attributes `codes`
+  and `descriptions`. It keeps the last problem and its time after the
+  problem is solved (also across restarts), so a short error stays visible.
+
+The lists come from the robot's pushes (`onError`, `onStationState`) and are
+read again with `getError`/`getStationState` at startup, when the robot
+reconnects and when the robot or station changes state while a problem is
+reported, so a solved problem does not stay on.
+
 ## Offline use with Matter (local fallback)
 
 If the robot is also paired to Home Assistant over Matter, the integration
@@ -262,6 +291,10 @@ On a DEEBOT T90S PRO OMNI (fw 1.50.62), by the owner:
   (positions match the Ecovacs app), the extra selects and switches showing
   the robot's current values, and the Matter twin being found
   ("Local fallback: available").
+- with fw 1.75.1 (2026-12-04, while cleaning): `getError` answers
+  `{"code": []}` and `getStationState` lists station error 314, the format
+  the problem sensors read. The code sent for a full dirty water tank is not
+  known yet.
 
 Not yet verified on the robot (taken from captures of the T90 PRO OMNI and
 other models in deebot-client issues #2027, #2028, #555, PR #1860, PR #2030
@@ -374,6 +407,14 @@ ECOVACS Live View en ondersteuning voor de T90S (apparaatklasse `833gj5`).
   als een robot dat weigert). Kamers zonder naam heten "Kamer 3".
 - **Meubels op de kaart:** tapijten gearceerd, andere meubels grijs met naam of
   typenummer. De lijst staat in het attribuut `furniture` van de kaart.
+- **Problemen van robot en station:** **Probleem** staat aan zolang de robot of
+  het station een fout meldt (codes en omschrijvingen in de attributen; code
+  314 van het station telt niet mee). **Vuilwatertank vol** staat aan bij code
+  302, 305 of 318; welke code de T90S stuurt is nog niet gecontroleerd. Het
+  event **Probleem gemeld** onthoudt het laatste probleem met tijdstip, ook als
+  het al opgelost is. Blijft **Vuilwatertank vol** uit terwijl de app een
+  volle tank meldt, dan staat de gestuurde code bij dat event en in de
+  diagnostiek (`problems`).
 - **Offline met Matter:** is de robot ook via Matter gekoppeld, dan vindt de
   integratie die op serienummer. Is de Ecovacs-cloud onbereikbaar, dan gaan
   starten, pauzeren, stoppen, terug naar het station, lokaliseren en

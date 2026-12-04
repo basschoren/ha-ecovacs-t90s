@@ -12,6 +12,9 @@
 - Runs clean commands in the variant the robot understands (``clean_V2`` or
   ``clean``), falling back to the other one on ``20003``.
 - Holds the cloud connection state and the Matter twin (local fallback).
+- Keeps the full error lists of the robot and its station (``problems.py``),
+  from pushes and from ``getError``/``getStationState``, read again when the
+  robot changes state while a problem is reported.
 """
 
 from __future__ import annotations
@@ -29,8 +32,11 @@ from deebot_client.device import Device
 from deebot_client.events import (
     CachedMapInfoEvent,
     CleanLogEvent,
+    ErrorEvent,
     MapInfoEvent,
     PositionsEvent,
+    StateEvent,
+    StationEvent,
 )
 from deebot_client.events.map import Map
 from deebot_client.rs.map import PositionType, RotationAngle
@@ -59,6 +65,14 @@ from .commands.settings import (
 from .connectivity import CloudConnection
 from .const import SIGNAL_FEATURE_SUPPORTED
 from .local_fallback import LocalFallback
+from .problems import (
+    NO_ERROR_CODES,
+    SOURCE_ROBOT,
+    SOURCE_STATION,
+    ProblemTracker,
+    parse_robot_errors,
+    parse_station_errors,
+)
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -72,6 +86,14 @@ FEATURE_ACTIVE_MAP: Final = "active_map"
 
 # Listener keys besides the setting keys
 VALUE_MAPS: Final = "maps"
+VALUE_PROBLEMS: Final = "problems"
+# New problem codes were reported (ProblemTracker.reported)
+VALUE_PROBLEM_REPORTED: Final = "problem_reported"
+
+# Wait before reading the error lists again (several events come together)
+PROBLEM_REFRESH_DELAY: Final = 5.0
+# Distinct robot message names counted for diagnostics
+MAX_MESSAGE_NAMES: Final = 100
 
 PROBE_TIMEOUT: Final = 30.0
 COMMAND_TIMEOUT: Final = 60.0
@@ -170,6 +192,11 @@ class DeviceExtras:
         self.rotation: int = 0
         self.furniture: dict[str, list[FurnitureItem]] = {}
         self.message_hook_installed = False
+        self.problems = ProblemTracker()
+        # Robot message name -> count, for diagnostics
+        self.message_names: dict[str, int] = {}
+        self._station_errors_supported: bool | None = None
+        self._problem_refresh: CALLBACK_TYPE | None = None
         self._listeners: defaultdict[str, list[Callable[[], None]]] = defaultdict(list)
         self._push_specs: dict[str, SettingSpec] = {}
         self._furniture_requested: dict[str, float] = {}
@@ -210,8 +237,14 @@ class DeviceExtras:
             self._unsubs.append(events.subscribe(PositionsEvent, self._on_positions))
         if capabilities.clean.log:
             self._unsubs.append(events.subscribe(CleanLogEvent, self._on_clean_log))
+        if capabilities.error:
+            self._unsubs.append(events.subscribe(ErrorEvent, self._on_error))
+        self._unsubs.append(events.subscribe(StateEvent, self._on_state_change))
+        if capabilities.station:
+            self._unsubs.append(events.subscribe(StationEvent, self._on_state_change))
 
         self._create_task(self.async_probe(), "ecovacs_t90s_probe")
+        self._create_task(self.async_refresh_problems(), "ecovacs_t90s_problems")
 
     @callback
     def async_stop(self) -> None:
@@ -222,6 +255,9 @@ class DeviceExtras:
         if self._probe_retry is not None:
             self._probe_retry()
             self._probe_retry = None
+        if self._problem_refresh is not None:
+            self._problem_refresh()
+            self._problem_refresh = None
         self.cloud.async_stop()
         self.fallback.async_stop()
         self._listeners.clear()
@@ -405,6 +441,18 @@ class DeviceExtras:
 
     @callback
     def _on_cloud_change(self) -> None:
+        problems = self.problems
+        station_unknown = (
+            self.device.capabilities.station is not None
+            and problems.station is None
+            and self._station_errors_supported is not False
+        )
+        if self.cloud.robot_available and (
+            problems.active or problems.robot is None or station_unknown
+        ):
+            # A problem may have been solved while the robot was unreachable,
+            # or the lists could not be read at startup
+            self._schedule_problem_refresh()
         if self.cloud.robot_available and (
             FeatureStatus.NO_ANSWER in self.features.values()
             or not any(spec.key in self.features for spec in self._specs())
@@ -433,12 +481,106 @@ class DeviceExtras:
             self._notify(spec.key)
         return command
 
+    # -------------------------------------------------------------- problems
+
+    def _set_problems(
+        self,
+        via: str,
+        *,
+        robot: tuple[int, ...] | None = None,
+        station: tuple[int, ...] | None = None,
+    ) -> None:
+        before = set(self.problems.active)
+        changed = False
+        if robot is not None:
+            changed |= self.problems.update(SOURCE_ROBOT, robot, via)
+        if station is not None:
+            changed |= self.problems.update(SOURCE_STATION, station, via)
+        if not changed:
+            return
+        _LOGGER.debug(
+            "Robot errors %s, station errors %s (%s)",
+            self.problems.robot,
+            self.problems.station,
+            via,
+        )
+        self._notify(VALUE_PROBLEMS)
+        if new := tuple(code for code in self.problems.active if code not in before):
+            self.problems.reported = new
+            self._notify(VALUE_PROBLEM_REPORTED)
+
+    async def _on_error(self, event: ErrorEvent) -> None:
+        # deebot-client reports only the last code of the list
+        robot = self.problems.robot or ()
+        if event.code in NO_ERROR_CODES:
+            self._set_problems("ErrorEvent", robot=())
+        elif event.code not in robot:
+            self._set_problems("ErrorEvent", robot=(*robot, event.code))
+            # Read the full list
+            self._schedule_problem_refresh()
+
+    async def _on_state_change(self, event: StateEvent | StationEvent) -> None:
+        # Not every robot pushes the end of a problem; check it when the
+        # robot or the station does something else
+        if self.problems.active:
+            self._schedule_problem_refresh()
+
+    @callback
+    def _schedule_problem_refresh(self) -> None:
+        if self._problem_refresh is not None:
+            return
+
+        @callback
+        def refresh(_now: datetime) -> None:
+            self._problem_refresh = None
+            self._create_task(self.async_refresh_problems(), "ecovacs_t90s_problems")
+
+        self._problem_refresh = async_call_later(
+            self.hass, PROBLEM_REFRESH_DELAY, refresh
+        )
+
+    async def async_refresh_problems(self) -> None:
+        """Read the error lists of the robot and its station."""
+        capabilities = self.device.capabilities
+        if capabilities.error:
+            command = await self.async_execute(
+                T90Command("getError"), limit=PROBE_TIMEOUT, report_failure=False
+            )
+            if (
+                command.outcome is CommandOutcome.OK
+                and (codes := parse_robot_errors(command.data)) is not None
+            ):
+                self._set_problems("getError", robot=codes)
+        if capabilities.station and self._station_errors_supported is not False:
+            command = await self.async_execute(
+                T90Command("getStationState"),
+                limit=PROBE_TIMEOUT,
+                report_failure=False,
+            )
+            if command.outcome is CommandOutcome.OK:
+                if (codes := parse_station_errors(command.data)) is not None:
+                    self._station_errors_supported = True
+                    self._set_problems("getStationState", station=codes)
+            elif command.outcome is CommandOutcome.UNSUPPORTED:
+                self._station_errors_supported = False
+
     # ---------------------------------------------------------------- pushes
 
     @callback
     def handle_message(self, name: str, payload: Any) -> None:
         """Handle an MQTT message of the robot (after deebot-client did)."""
         self.cloud.report_success()
+        if name in self.message_names or len(self.message_names) < MAX_MESSAGE_NAMES:
+            self.message_names[name] = self.message_names.get(name, 0) + 1
+        match name.removesuffix("_V2"):
+            case "onError":
+                if (codes := parse_robot_errors(_body_data(payload))) is not None:
+                    self._set_problems(name, robot=codes)
+                return
+            case "onStationState":
+                if (codes := parse_station_errors(_body_data(payload))) is not None:
+                    self._set_problems(name, station=codes)
+                return
         if name in FURNITURE_PUSH_NAMES:
             data = _body_data(payload)
             if isinstance(data, Mapping) and "info" in data:
@@ -595,4 +737,7 @@ class DeviceExtras:
             "furniture": [item.as_dict() for item in self.active_furniture],
             "cloud": self.cloud.diagnostics(),
             "local_fallback": self.fallback.diagnostics(),
+            "problems": self.problems.diagnostics(),
+            "station_errors_supported": self._station_errors_supported,
+            "messages": dict(sorted(self.message_names.items())),
         }
