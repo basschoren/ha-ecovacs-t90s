@@ -1,6 +1,6 @@
 """Robot command that records how the robot answered.
 
-deebot-client 18.7.0 reports a failed command only as an empty answer, so a
+deebot-client 18.9.0 reports a failed command only as an empty answer, so a
 robot that rejects a command (``20003 rcp not support``) cannot be told apart
 from a robot that is offline. ``T90Command`` is a small deebot-client
 ``JsonCommand`` (it goes through the normal device queue and the shared login)

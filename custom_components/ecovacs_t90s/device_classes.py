@@ -6,7 +6,7 @@ up in ``Devices.not_supported`` and get no entities. Some unknown classes are
 variants of a supported model with the same firmware and command set, so we
 reuse the capabilities of that supported model.
 
-deebot-client 18.7.0 has no public API to register an extra class:
+deebot-client 18.9.0 has no public API to register an extra class:
 ``deebot_client.hardware.get_static_device_info`` imports the module
 ``deebot_client.hardware.<class>`` and caches the result in the private
 ``_DEVICES`` dict, and caches misses in the private ``_NOT_FOUND`` set. We put
@@ -36,6 +36,8 @@ _LOGGER = logging.getLogger(__name__)
 EXTRA_DEVICE_CLASSES: Final[Mapping[str, str]] = {
     # DEEBOT T90S PRO OMNI (Care Kit) -> DEEBOT T90 PRO OMNI
     "833gj5": "twunby",
+    # DEEBOT T90S PRO OMNI, reported in issue #1; not tested on that robot yet
+    "jhb3cb": "twunby",
 }
 
 STATUS_NATIVE: Final = "native"

@@ -1,4 +1,4 @@
-"""Robot commands that deebot-client 18.7.0 does not have (or builds wrongly).
+"""Robot commands that deebot-client 18.9.0 does not have (or builds wrongly).
 
 They are small deebot-client ``Command`` subclasses, so they go through the
 normal device queue and the shared login. See the modules for the payloads

@@ -67,6 +67,22 @@ def test_tracker() -> None:
     assert diag["station"] == [314, 318]
 
 
+@pytest.mark.parametrize(
+    ("code", "full"), [(302, True), (305, True), (318, True), (323, True), (322, False)]
+)
+def test_dirty_water_tank_codes(code: int, full: bool) -> None:
+    """All codes for a full dirty water tank; 322 is the clean water tank."""
+    from custom_components.ecovacs_t90s.problems import (
+        DIRTY_WATER_TANK_FULL_CODES,
+        ProblemTracker,
+    )
+
+    tracker = ProblemTracker()
+    tracker.update("station", (314, code), "onStationState")
+    assert tracker.active == (code,)
+    assert tracker.has_any(DIRTY_WATER_TANK_FULL_CODES) is full
+
+
 def test_real_answers_fw_1_75_1() -> None:
     """body.data read from a T90S (fw 1.75.1) on 2026-12-04 while cleaning."""
     from custom_components.ecovacs_t90s.problems import (

@@ -1,4 +1,4 @@
-"""Settings the robot supports but deebot-client 18.7.0 has no entity for.
+"""Settings the robot supports but deebot-client 18.9.0 has no entity for.
 
 Each setting is read with a ``get...`` command (also used as the probe whether
 the robot supports it) and changed with the matching ``set...`` command.
@@ -20,7 +20,7 @@ Meaning of the set payloads (not yet verified on the T90S):
 
 - ``setWashInfo {"mode": 0..3}``: mop wash water temperature (issue #2028,
   T90 PRO OMNI app capture). The app sends only the changed field, which
-  makes deebot-client 18.7.0 log an error for the p2p request (#2028), so the
+  makes deebot-client 18.9.0 log an error for the p2p request (#2028), so the
   current ``interval`` is sent along when known.
 - ``setDryingDuration {"duration": 120|180|240}`` (issue #555, T30 OMNI).
 - ``setCustomAreaMode {"sweepMode": 0|1|2}``: standard / deep / quick

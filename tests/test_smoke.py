@@ -36,7 +36,7 @@ def reset_device_classes() -> None:
     """Forget earlier device class registrations."""
     from custom_components.ecovacs_t90s import device_classes
 
-    for cls in ("833gj5", "zzzzzz"):
+    for cls in ("833gj5", "jhb3cb", "zzzzzz"):
         hardware._DEVICES.pop(cls, None)
         hardware._NOT_FOUND.discard(cls)
         device_classes._MAPPED.pop(cls, None)
@@ -53,17 +53,19 @@ def test_import_all_modules() -> None:
 
 @pytest.mark.usefixtures("reset_device_classes")
 async def test_device_class_mapping(caplog: pytest.LogCaptureFixture) -> None:
-    """833gj5 gets the capabilities of twunby; the mapping is idempotent."""
+    """The T90S classes get the capabilities of twunby; idempotent."""
     from custom_components.ecovacs_t90s.device_classes import (
         async_register_extra_device_classes,
     )
 
-    assert await hardware.get_static_device_info("833gj5") is None
-    assert await async_register_extra_device_classes() == {"833gj5": "mapped"}
-    assert await hardware.get_static_device_info(
-        "833gj5"
-    ) is await hardware.get_static_device_info("twunby")
-    assert await async_register_extra_device_classes() == {"833gj5": "mapped"}
+    twunby = await hardware.get_static_device_info("twunby")
+    mapped = {"833gj5": "mapped", "jhb3cb": "mapped"}
+    for device_class in mapped:
+        assert await hardware.get_static_device_info(device_class) is None
+    assert await async_register_extra_device_classes() == mapped
+    for device_class in mapped:
+        assert await hardware.get_static_device_info(device_class) is twunby
+    assert await async_register_extra_device_classes() == mapped
 
     # A natively supported class is left alone
     assert await async_register_extra_device_classes({"twunby": "yna5xi"}) == {
@@ -97,13 +99,13 @@ async def test_device_class_mapping_internals_changed(
         patch.object(hardware, "_DEVICES", new=None),
     ):
         result = await async_register_extra_device_classes()
-    assert result == {"833gj5": "failed"}
+    assert result == {"833gj5": "failed", "jhb3cb": "failed"}
     assert "internals of deebot_client.hardware changed" in caplog.text
 
     # The cache exists but the lookup ignores it: report and undo
     with patch.object(hardware, "get_static_device_info", lookup):
         result = await async_register_extra_device_classes()
-    assert result == {"833gj5": "failed"}
+    assert result == {"833gj5": "failed", "jhb3cb": "failed"}
     assert "ignored the registered capabilities" in caplog.text
     assert "833gj5" not in hardware._DEVICES
 
@@ -121,7 +123,7 @@ async def test_setup_t90s(
     assert not [r for r in caplog.records if r.levelno >= logging.ERROR], caplog.text
     assert entry.state is ConfigEntryState.LOADED
     controller = entry.runtime_data
-    assert controller.device_class_status == {"833gj5": "mapped"}
+    assert controller.device_class_status == {"833gj5": "mapped", "jhb3cb": "mapped"}
     assert [d.device_info["did"] for d in controller.devices] == [DID]
     assert controller.not_supported == []
     assert DOMAIN not in hass.data

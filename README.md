@@ -35,7 +35,7 @@ You log in once; the robot control and the live view share that login.
 
 ## Requirements
 
-- Home Assistant 2026.11 or newer.
+- Home Assistant 2026.12.3 or newer.
 - An Ecovacs account with an MQTT (JSON) robot. Old XMPP robots are not
   supported; use the built-in Ecovacs integration for those.
 - For the live view: the Live View PIN that protects the robot camera in the
@@ -171,10 +171,11 @@ adds:
   installed") is left out: a T90S lists it in every `getStationState`
   answer read so far, also while cleaning normally (fw 1.50.62 and 1.75.1).
 - **Dirty water tank full** (binary sensor, robots with a station): on while
-  code 302, 305 or 318 is reported. **Not verified yet:** which of these codes
-  the T90S sends is unknown. If the app reports a full tank and this sensor
-  stays off, the **Problem reported** event and the `problems` history in the
-  diagnostics show the code that was sent.
+  code 302, 305, 318 or 323 is reported (323 also means the tank is missing).
+  **Not verified yet:** which of these codes the T90S sends is unknown. If the
+  app reports a full tank and this sensor stays off, the **Problem reported**
+  event and the `problems` history in the diagnostics show the code that was
+  sent.
 - **Problem reported** (event): fired when a new code is reported, with event
   type `dirty_water_tank_full` or `other_problem` and the attributes `codes`
   and `descriptions`. It keeps the last problem and its time after the
@@ -330,6 +331,7 @@ supported model, add a line to `EXTRA_DEVICE_CLASSES` in
 ```python
 EXTRA_DEVICE_CLASSES = {
     "833gj5": "twunby",  # DEEBOT T90S PRO OMNI (Care Kit) -> DEEBOT T90 PRO OMNI
+    "jhb3cb": "twunby",  # DEEBOT T90S PRO OMNI, not tested yet
     "xxxxxx": "yyyyyy",  # your model -> supported model with the same features
 }
 ```
@@ -372,7 +374,7 @@ The tests use `pytest-homeassistant` of the same version as Home Assistant and
 mock all Ecovacs APIs:
 
 ```bash
-pip install pytest-homeassistant==2026.11.2 deebot-client==18.7.0 \
+pip install pytest-homeassistant==2026.12.4 deebot-client==18.9.0 \
     aiortc==1.16.0 websockets==15.0.1 numpy PyTurboJPEG av
 pytest tests
 ```
@@ -410,8 +412,8 @@ ECOVACS Live View en ondersteuning voor de T90S (apparaatklasse `833gj5`).
 - **Problemen van robot en station:** **Probleem** staat aan zolang de robot of
   het station een fout meldt (codes en omschrijvingen in de attributen; code
   314 van het station telt niet mee). **Vuilwatertank vol** staat aan bij code
-  302, 305 of 318; welke code de T90S stuurt is nog niet gecontroleerd. Het
-  event **Probleem gemeld** onthoudt het laatste probleem met tijdstip, ook als
+  302, 305, 318 of 323 (323 ook als de tank ontbreekt); welke code de T90S
+  stuurt is nog niet gecontroleerd. Het event **Probleem gemeld** onthoudt het laatste probleem met tijdstip, ook als
   het al opgelost is. Blijft **Vuilwatertank vol** uit terwijl de app een
   volle tank meldt, dan staat de gestuurde code bij dat event en in de
   diagnostiek (`problems`).

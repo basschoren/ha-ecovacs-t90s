@@ -15,7 +15,7 @@ anywhere, while the Ecovacs app does report it.
 
 The codes are those of ``deebot_client.const.ERROR_CODES``. Which code the
 T90S uses for a full dirty water tank is not verified yet: the table lists
-302, 305 and 318; the diagnostics keep a history of the reported lists.
+302, 305, 318 and 323; the diagnostics keep a history of the reported lists.
 """
 
 from __future__ import annotations
@@ -33,8 +33,9 @@ from .commands.base import _to_int
 # Codes that mean "no error"
 NO_ERROR_CODES: Final = frozenset({0, 100})
 
-# 302 "WasteWaterBox full", 305 and 318 "Dirty Water Tank is full"
-DIRTY_WATER_TANK_FULL_CODES: Final = frozenset({302, 305, 318})
+# 302 "WasteWaterBox full", 305 and 318 "Dirty Water Tank is full", 323 "Dirty
+# Water Tank is full not installed" (so also on while the tank is taken out)
+DIRTY_WATER_TANK_FULL_CODES: Final = frozenset({302, 305, 318, 323})
 
 # Station codes that are no problem. A T90S PRO OMNI lists 314 ("Water Supply
 # Module or Silver Ion Sterilization module is not installed") in every

@@ -10,7 +10,7 @@
   "issue_tracker": "https://github.com/basschoren/ha-ecovacs-t90s/issues",
   "loggers": ["deebot_client", "aiortc", "aioice", "websockets"],
   "requirements": [
-    "deebot-client==18.7.0",
+    "deebot-client==18.9.0",
     "aiortc==1.16.0",
     "websockets==15.0.1"
   ],

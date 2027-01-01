@@ -17,7 +17,7 @@ rotation    svg x          svg y
 
 Room outlines, the robot and the charger use the same function and the
 viewBox is computed from those points without an offset, so furniture in the
-same millimetre frame lines up (checked with an SVG of deebot-client 18.7.0
+same millimetre frame lines up (checked with an SVG of deebot-client 18.9.0
 in the tests).
 """
 

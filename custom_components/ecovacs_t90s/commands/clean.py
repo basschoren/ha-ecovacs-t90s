@@ -10,7 +10,7 @@ Sources of the payloads:
   twunby in PR #1860. Not yet verified on the T90S.
 - ``clean_V2`` pause/resume, zone + room in one job, ``qcClean`` scenarios and
   ``stationAction`` stop wash/dry: app captures in issue #2027.
-- ``clean`` (V1), ``charge`` and ``playSound``: deebot-client 18.7.0
+- ``clean`` (V1), ``charge`` and ``playSound``: deebot-client 18.9.0
   (``Clean``, ``CleanArea``, ``Charge``, ``PlaySound``).
 
 The ``freeClean`` value is a list of elements separated by ``;``. Each element
